@@ -11,7 +11,7 @@
 // @namespace    text_reflow_on_pinch_zoom
 // @match        *://*/*
 // @grant        none
-// @run-at       document-start
+// @run-at       document-end
 // ==/UserScript==
 
 (async function() {

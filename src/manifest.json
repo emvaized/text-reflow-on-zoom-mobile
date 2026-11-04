@@ -35,7 +35,7 @@
         "js": [
           "text_reflow_on_pinch_zoom.js"
         ],
-        "run_at": "document_start"
+        "run_at": "document_end"
       }
     ]
 }
