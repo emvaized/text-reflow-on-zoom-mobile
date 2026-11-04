@@ -17,40 +17,13 @@
 (async function() {
     'use strict';
 
-    const xpathSelector = `
-    //p |
-    //a[normalize-space(text())] |
-    //h1 |
-    //h2 |
-    //h3 |
-    //h4 |
-    //h5 |
-    //h6 |
-    //li |
-    //pre |
-    //div[b or em or i or normalize-space(text()) or span[normalize-space(text())]]
-`;
-
-    const TEXT_CLASS = 'textReflowScript';
-    const SCROLL_PADDING_CLASS = 'textReflowScrollPadding';
-
-    let isCssInjected = false;
-    let isPinching = false;
-    let zoomTarget = null;
-    let targetViewportOffset = null;
-    let targetElement = null;
-    let zoomTargetRect = null;
-
-    let lastTapDownTime = 0; // To track timing between taps
-    const doubleTapTimeout = 300; // Timeout for second tap in milliseconds
-
-    // Options
+    // Configs
     let blacklistDomains = 'youtube.com,maps.google.com,tiktok.com';
     let snapToTargetHorizontally = true; // Snap to target element horizontally after reflow
     let supportOneFingerZoom = true; // Option to support one-finger zoom (double-tap + move finger up or down)
     let activateOnlyOnNonMobileView = false; // Option to activate only on non-mobile view (desktop view)
-        
-    // Load saved options from Chrome storage if available
+
+    // Load saved options from Chrome storage when running as extension
     if (typeof chrome !== "undefined" && chrome.storage) {
         const loadedConfigs = await chrome.storage.sync.get(['snapToTargetHorizontally', 'blacklistDomains', 'supportOneFingerZoom', 'activateOnlyOnNonMobileView']);
         if (loadedConfigs) {
@@ -76,6 +49,13 @@
         });
     }
 
+    // Prevent on pages optimized for mobiles
+    // A mobile device with a width set higher than ~700px means the browser had to fake a desktop view (defaulting to 980px)
+    if (activateOnlyOnNonMobileView) {
+        const isDesktopView = window.innerWidth > 768;
+        if (!isDesktopView) return;
+    }
+
     // Prevent reflow on blacklisted domains
     const currentDomain = window.location.hostname;
     const blacklistedDomainsArray = blacklistDomains.split(',').map(domain => domain.trim());
@@ -84,12 +64,31 @@
         return;
     }
 
-    /// Prevent on pages optimized for mobiles
-    // A mobile device with a width set higher than ~700px means the browser had to fake a desktop view (defaulting to 980px)
-    if (activateOnlyOnNonMobileView) {
-        const isDesktopView = window.innerWidth > 768;
-        if (!isDesktopView) return;
-    }
+    // Variables
+    const xpathSelector = `
+    //p |
+    //a[normalize-space(text())] |
+    //h1 |
+    //h2 |
+    //h3 |
+    //h4 |
+    //h5 |
+    //h6 |
+    //li |
+    //pre |
+    //div[b or em or i or normalize-space(text()) or span[normalize-space(text())]]
+`;
+    const TEXT_CLASS = 'textReflowScript';
+    const SCROLL_PADDING_CLASS = 'textReflowScrollPadding';
+    const doubleTapTimeout = 300; // Timeout for second tap in milliseconds
+
+    let isCssInjected = false;
+    let isPinching = false;
+    let zoomTarget = null;
+    let targetViewportOffset = null;
+    let targetElement = null;
+    let zoomTargetRect = null;
+    let lastTapDownTime = 0; // Track time between taps
 
     function reflowText() {
         if (!isCssInjected) {
